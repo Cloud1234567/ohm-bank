@@ -1,0 +1,10 @@
+{
+  // Format Go files with gofmt (via gopls) every time you save, and tidy imports.
+  "[go]": {
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "golang.go",
+    "editor.codeActionsOnSave": {
+      "source.organizeImports": "explicit"
+    }
+  }
+}
