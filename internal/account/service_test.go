@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Cloud1234567/ohm-bank/internal/account"
+	"github.com/Cloud1234567/ohm-bank/internal/money"
 )
 
 type fakeRepo struct {
@@ -28,6 +29,20 @@ func (f *fakeRepo) Get(ctx context.Context, id account.ID) (account.Account, err
 
 func (f *fakeRepo) Save(ctx context.Context, acc account.Account) error {
 	f.data[acc.ID] = acc
+	return nil
+}
+
+func (f *fakeRepo) AddBalance(ctx context.Context, id account.ID, delta money.Money) error {
+	a, ok := f.data[id]
+	if !ok {
+		return account.ErrNotFound
+	}
+	newBal := a.Balance.Add(delta)
+	if newBal.IsNegative() {
+		return account.ErrInsufficientFunds
+	}
+	a.Balance = newBal
+	f.data[id] = a
 	return nil
 }
 

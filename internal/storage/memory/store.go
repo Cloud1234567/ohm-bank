@@ -46,7 +46,11 @@ func (s *Store) run() {
 
 		case moveCmd:
 			cmd.reply <- move(accounts, cmd.from, cmd.to, cmd.amount)
+
+		case addCmd:
+			cmd.reply <- add(accounts, cmd.id, cmd.delta)
 		}
+
 	}
 
 }
@@ -73,6 +77,20 @@ func move(accounts map[account.ID]account.Account, from, to account.ID, amount m
 	return nil
 }
 
+func add(accounts map[account.ID]account.Account, id account.ID, delta money.Money) error {
+	acc, ok := accounts[id]
+	if !ok {
+		return account.ErrNotFound
+	}
+	newBal := acc.Balance.Add(delta)
+	if newBal.IsNegative() {
+		return account.ErrInsufficientFunds
+	}
+	acc.Balance = newBal
+	accounts[id] = acc
+	return nil
+}
+
 type getResult struct {
 	acc account.Account
 	err error
@@ -94,9 +112,16 @@ type moveCmd struct {
 	reply    chan error
 }
 
+type addCmd struct {
+	id    account.ID
+	delta money.Money
+	reply chan error
+}
+
 func (getCmd) command()  {}
 func (saveCmd) command() {}
 func (moveCmd) command() {}
+func (addCmd) command()  {}
 
 func (s *Store) Get(ctx context.Context, id account.ID) (account.Account, error) {
 	reply := make(chan getResult, 1)
@@ -117,7 +142,13 @@ func (s *Store) Move(ctx context.Context, from, to account.ID, amount money.Mone
 	return <-reply
 }
 
+func (s *Store) AddBalance(ctx context.Context, id account.ID, delta money.Money) error {
+	reply := make(chan error, 1)
+	s.cmds <- addCmd{id: id, delta: delta, reply: reply}
+	return <-reply
+}
+
 func (s *Store) Close() {
 	close(s.cmds)
-	<- s.done
+	<-s.done
 }

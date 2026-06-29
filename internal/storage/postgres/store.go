@@ -69,3 +69,39 @@ func (s *Store) Save(ctx context.Context, acc account.Account) error {
 		Exec(ctx)
 	return err
 }
+
+func (s *Store) AddBalance(ctx context.Context, id account.ID, delta money.Money) error {
+	res, err := s.db.NewUpdate().
+		Model((*accountRow)(nil)).
+		Set("balance = balance + ?", int64(delta)).
+		Where("id = ?", string(id)).
+		Where("balance + ? >= 0", int64(delta)).
+		Exec(ctx)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return s.classifyBalanceFailure(ctx, id)
+	}
+
+	return nil
+
+}
+
+func (s *Store) classifyBalanceFailure(ctx context.Context, id account.ID) error {
+	exists, err := s.db.NewSelect().
+		Model((*accountRow)(nil)).
+		Where("id = ?", string(id)).
+		Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return account.ErrNotFound
+	}
+	return account.ErrInsufficientFunds
+}

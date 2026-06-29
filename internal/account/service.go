@@ -9,6 +9,7 @@ import (
 type Repository interface {
 	Get(ctx context.Context, id ID) (Account, error)
 	Save(ctx context.Context, account Account) error
+	AddBalance(ctx context.Context, id ID, delta money.Money) error
 }
 
 type Service struct {
@@ -43,27 +44,12 @@ func (s *Service) Deposit(ctx context.Context, id ID, amount money.Money) error 
 	if amount.IsNegative() || amount.IsZero() {
 		return ErrInvalidAmount
 	}
-	acc, err := s.repo.Get(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	acc.Balance = acc.Balance.Add(amount)
-	return s.repo.Save(ctx, acc)
+	return s.repo.AddBalance(ctx, id, amount)
 }
 
 func (s *Service) Withdraw(ctx context.Context, id ID, amount money.Money) error {
 	if amount.IsNegative() || amount.IsZero() {
 		return ErrInvalidAmount
 	}
-	acc, err := s.repo.Get(ctx, id)
-	if err != nil {
-		return err
-	}
-	newBalance := acc.Balance.Sub(amount)
-	if newBalance.IsNegative() {
-		return ErrInsufficientFunds
-	}
-	acc.Balance = newBalance
-	return s.repo.Save(ctx, acc)
+	return s.repo.AddBalance(ctx, id, -amount)
 }

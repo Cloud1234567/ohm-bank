@@ -14,6 +14,17 @@ var _ transfer.Repository = (*Store)(nil)
 
 func (s *Store) Move(ctx context.Context, from, to account.ID, amount money.Money) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+
+		var locked []accountRow
+		if err := tx.NewSelect().
+			Model(&locked).
+			Where("id IN (?)", bun.List([]string{string(from), string(to)})).
+			Order("id").
+			For("UPDATE").
+			Scan(ctx); err != nil {
+				return err
+			}
+
 		res, err := tx.NewUpdate().
 			Model((*accountRow)(nil)).
 			Set("balance = balance - ?", int64(amount)).
